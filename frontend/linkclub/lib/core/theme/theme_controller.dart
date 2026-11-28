@@ -5,26 +5,33 @@ class ThemeController {
   ThemeController._();
 
   static final ValueNotifier<ThemeMode> mode = ValueNotifier(ThemeMode.system);
-
   static const _prefsKey = 'theme_mode';
+  static SharedPreferences? _prefs;
 
   static Future<void> init() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getString(_prefsKey);
+    _prefs ??= await SharedPreferences.getInstance();
+    final saved = _prefs!.getString(_prefsKey);
     mode.value = ThemeMode.values.firstWhere(
       (e) => e.name == saved,
       orElse: () => ThemeMode.system,
     );
   }
 
+  /// Determina si la interfaz se está renderizando en oscuro,
+  /// incluso cuando el modo activo es ThemeMode.system.
+  static bool get isDark {
+    if (mode.value == ThemeMode.system) {
+      return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark;
+    }
+    return mode.value == ThemeMode.dark;
+  }
+
   static Future<void> toggle() async {
-    final isDark = mode.value == ThemeMode.dark;
     final newMode = isDark ? ThemeMode.light : ThemeMode.dark;
     mode.value = newMode;
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = _prefs ??= await SharedPreferences.getInstance();
     await prefs.setString(_prefsKey, newMode.name);
   }
-
-  static bool get isDark => mode.value == ThemeMode.dark;
 }

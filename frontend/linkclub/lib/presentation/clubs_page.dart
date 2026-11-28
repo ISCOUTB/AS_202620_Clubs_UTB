@@ -846,6 +846,63 @@ class SettingsScreen extends StatelessWidget {
   static const Color _errorContainer = Color(0xFFFFDAD6);
 
   Future<void> _signOut(BuildContext context) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        final iconColor = isDark ? const Color(0xFFFFB4AB) : _errorRed;
+
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: Row(
+            children: [
+              Icon(Icons.logout_rounded, color: iconColor, size: 24),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Cerrar sesión',
+                  style: TextStyle(
+                    fontFamily: _fontDisplay,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            '¿Seguro que deseas cerrar tu sesión en LinkClub?',
+            style: TextStyle(
+              fontFamily: _fontBody,
+              fontSize: 13.5,
+              height: 1.45,
+              color: Theme.of(ctx).colorScheme.onSurface,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: _errorRed,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Cerrar sesión'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmado != true) return;
+
     await SessionController.instance.cerrarSesion();
 
     if (context.mounted) {
@@ -1172,8 +1229,8 @@ class SettingsScreen extends StatelessWidget {
                     ),
                     child: Text(
                       paso == 1
-                          ? 'Proceso delicado, permanente e irreversible: se eliminará tu cuenta institucional, tus membresías y tus registros en LinkClub sin posibilidad de recuperación.'
-                          : 'Último aviso: tu cuenta se borrará de forma definitiva e irreversible. Esta acción no se puede deshacer.',
+                          ? 'Proceso delicado, permanente e irreversible: se eliminará tu cuenta y tus registros en LinkClub sin posibilidad de recuperación.'
+                          : 'Último aviso: tu cuenta se borrará de forma definitiva. Esta acción no se puede deshacer.',
                       style: TextStyle(
                         fontFamily: _fontBody,
                         fontSize: 12.5,

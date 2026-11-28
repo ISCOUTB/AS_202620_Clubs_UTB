@@ -87,7 +87,11 @@ def entorno_de_prueba():
         db.add_all(
             [
                 ClubModel(
-                    id=CLUB_IDS[i],
+                    id=(
+                        CLUB_IDS[i]
+                        if i < len(CLUB_IDS)
+                        else uuid.uuid5(uuid.NAMESPACE_DNS, f"linkclub.test.{nombre}")
+                    ),
                     nombre=nombre,
                     descripcion=descripcion,
                     categoria=categoria,
