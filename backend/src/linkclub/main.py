@@ -30,6 +30,7 @@ from linkclub.adapters.outbound.postgres.models import (  # noqa: F401
 from linkclub.adapters.outbound.postgres.models.club_model import ClubModel
 
 logger = logging.getLogger("linkclub")
+api_logger = logging.getLogger("linkclub.api")
 
 _MIGRACIONES_POSTGRES = (
     """
@@ -157,7 +158,7 @@ def _configurar_cors(app: FastAPI) -> None:
     )
 
 
-app = FastAPI(title="LinkClub API", version="3.1.0", lifespan=lifespan)
+app = FastAPI(title="LinkClub API", version="3.2.0", lifespan=lifespan)
 _configurar_cors(app)
 
 
@@ -166,6 +167,17 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     return JSONResponse(
         status_code=422,
         content={"detail": str(exc.errors())},
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    api_logger.exception(
+        "Error no controlado en %s %s", request.method, request.url.path
+    )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Error interno del servidor"},
     )
 
 

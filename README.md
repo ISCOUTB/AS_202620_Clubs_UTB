@@ -21,12 +21,12 @@ Este repositorio documenta el diseño y la evolución arquitectónica del proyec
 
 | Componente | Tecnología | Estado |
 |---|---|---|
-| Frontend / App móvil | Flutter (Material 3), `Dio`, `flutter_secure_storage`, `url_launcher`, `flutter_markdown` | Operativo: registro (con solicitud opcional de admin), inicio de sesión, catálogo de clubes con filtros desde API, feed general y por club, creación de publicaciones con imagen, eventos con confirmación de asistencia, perfil y consola Superadmin. |
-| Backend / API | FastAPI (Python 3.12), SQLAlchemy, `psycopg2-binary`, `PyJWT`, `bcrypt` | Operativo: salud con sondeo `SELECT 1` (`200`/`503`), autenticación, perfil y aprobación de solicitudes de admin, clubes, publicaciones, eventos/asistencias y carga de imágenes. |
-| Base de datos | PostgreSQL 18 en contenedor | Operativa de extremo a extremo para usuarios, clubes, publicaciones, eventos, asistencias y solicitudes de admin; esquemas en `backend/migrations/001_esquema_inicial.sql` y `002_sincronizar_esquema_orm.sql`, más inicialización idempotente al arrancar. |
+| Frontend / App móvil | Flutter (Material 3), `Dio`, `flutter_secure_storage`, `url_launcher`, `flutter_markdown` | Operativo: registro (con solicitud opcional de admin), inicio de sesión, catálogo de clubes con filtros desde API, feed general y por club, creación de publicaciones con imagen, *likes*, eventos con confirmación de asistencia, perfil y consola Superadmin. |
+| Backend / API | FastAPI (Python 3.12), SQLAlchemy, `psycopg2-binary`, `PyJWT`, `bcrypt` | Operativo: salud con sondeo `SELECT 1` (`200`/`503`), autenticación, perfil y aprobación de solicitudes de admin, clubes, publicaciones y *likes*, eventos/asistencias, carga de imágenes y traducción uniforme de errores (`500` JSON). |
+| Base de datos | PostgreSQL 18 en contenedor | Operativa de extremo a extremo para usuarios, clubes, publicaciones, *likes*, eventos, asistencias y solicitudes de admin; esquemas en `backend/migrations/001_esquema_inicial.sql`, `002_sincronizar_esquema_orm.sql` y `003_publicacion_likes.sql`, más inicialización idempotente al arrancar. |
 | Autenticación | Tokens JWT (`HS256`) emitidos por la propia API y control de roles (RBAC) | Operativa: contraseñas con hash `bcrypt`, `JWT_SECRET` obligatorio (*fail-fast*) y autorización por rol (`ESTUDIANTE`, `ADMIN_CLUB` verificado, `SUPERADMIN` con `403`). |
 | Despliegue | Docker y Dokploy en el servidor del laboratorio | Operativo, con dominio HTTPS (`https://api-linkclub.iscoutb.dev`) y volumen persistente `linkclub_uploads` (`/app/uploads`). |
-| Integración continua | GitHub Actions y SonarCloud | Pruebas (`pytest`, 38 pruebas), validación del contrato OpenAPI (`v3.1.0`, `Spectral` y `oasdiff`) y análisis estático. |
+| Integración continua | GitHub Actions y SonarCloud | Suite automatizada de pruebas (`pytest`), validación del contrato OpenAPI (`v3.2.0`, `Spectral` y `oasdiff`) y análisis estático. |
 | Estilo arquitectónico | Hexagonal (puertos y adaptadores) | Aplicado en el backend, con desviaciones declaradas en routers CRUD. |
 
 La decisión de reemplazar Supabase por infraestructura propia está en el [ADR 0007](docs/adr/0007-migracion-dokploy-postgresql.md).
@@ -40,10 +40,12 @@ La decisión de reemplazar Supabase por infraestructura propia está en el [ADR 
 backend/
   Dockerfile
   requirements.txt
+  requirements-dev.txt
   .env.example
   migrations/
     001_esquema_inicial.sql
     002_sincronizar_esquema_orm.sql
+    003_publicacion_likes.sql
   src/linkclub/
     main.py
     domain/
@@ -63,6 +65,7 @@ deploy/
   compose.lab.yaml
 docs/
   aspectos.md
+  cierre_arquitectonico.md
   ficha_problema.md
   ia.md
   mediciones_calidad.md
@@ -83,18 +86,18 @@ frontend/linkclub/
     presentation/
   windows/
 README.md
-
 ```
 
 | Ruta | Contenido |
 | --- | --- |
 | `docs/aspectos.md` | Aspectos de calidad y su trazabilidad hasta el código, las pruebas y la evidencia |
+| `docs/cierre_arquitectonico.md` | Matriz de retroalimentación (Avance 17), justificaciones técnicas, evidencia de regresión y retrospectiva |
 | `docs/ia.md` | Registro de uso de IA en el proyecto |
 | `docs/mediciones_calidad.md` | Mediciones y verificaciones de los escenarios de calidad `U1–U3` y `C1–C3` |
-| `docs/api/` | Contrato OpenAPI (`openapi.yaml` `v3.1.0`), AsyncAPI, guía del contrato y registro de cambios |
+| `docs/api/` | Contrato OpenAPI (`openapi.yaml` `v3.2.0`), AsyncAPI, guía del contrato y registro de cambios |
 | `docs/arc42/` | Documentación arc42 (secciones 1 a 12), mapa de contextos, tablas de fallos, de garantías de consistencia y de amenazas, análisis de dependencias, privacidad y lista de no conformidades |
 | `docs/c4/contexto.md` | Diagramas C4 de contexto, contenedores y componentes |
-| `docs/adr/` | Registros de decisiones de arquitectura (0001 a 0010; la numeración repetida está registrada en la [Sección 9 de arc42](https://www.google.com/search?q=docs/arc42/09_decisiones_de_diseno.md)) |
+| `docs/adr/` | Registros de decisiones de arquitectura (`0001` a `0011`; catálogo y estados en la [Sección 9 de arc42](docs/arc42/09_decisiones_de_diseno.md)) |
 | `docs/resilience/idempotencia.md` | Diseño de idempotencia en la creación de publicaciones |
 | `deploy/compose.lab.yaml` | Definición de despliegue para el servidor del laboratorio |
 
@@ -111,9 +114,9 @@ README.md
 
 ## 6. Estado del proyecto
 
-**En fase activa de desarrollo, integración y despliegue.** El sistema está desplegado en el servidor del laboratorio con dominio HTTPS. Están operativos el registro (con hash `bcrypt` y solicitud opcional de `ADMIN_CLUB`), el inicio de sesión (JSON y OAuth2) con tokens JWT propios (`HS256`), el control de roles (`ESTUDIANTE`, `ADMIN_CLUB` verificado y `SUPERADMIN`), la gestión de perfil (`/usuarios/me`) y solicitudes de administrador (`/admin/solicitudes`), el catálogo de clubes en PostgreSQL con enlace externo de inscripción (`ms_forms_url`), el feed general y por club de publicaciones (`aviso`, `encuesta`, `noticia`) con imágenes e idempotencia por autor, y la agenda de eventos (`PUBLICO` y `SOLO_CLUB`) con confirmación/cancelación de asistencia. El detalle está en la [Sección 11 de arc42](https://www.google.com/search?q=docs/arc42/11_riesgos_y_deuda_tecnica.md) y en la [lista de no conformidades](https://www.google.com/search?q=docs/arc42/lista_errores.md).
+**Cierre arquitectónico completado y sistema operativo en laboratorio.** El sistema está desplegado en el servidor del laboratorio con dominio HTTPS. Están operativos el registro (con hash `bcrypt` y solicitud opcional de `ADMIN_CLUB`), el inicio de sesión (JSON y OAuth2) con tokens JWT propios (`HS256`), el control de roles (`ESTUDIANTE`, `ADMIN_CLUB` verificado y `SUPERADMIN`), la gestión de perfil (`/usuarios/me`) y solicitudes de administrador (`/admin/solicitudes`), el catálogo de clubes en PostgreSQL con enlace externo de inscripción (`ms_forms_url`), el feed general y por club de publicaciones (`aviso`, `encuesta`, `noticia`) con imágenes, *likes* e idempotencia por autor, y la agenda de eventos (`PUBLICO` y `SOLO_CLUB`) con confirmación/cancelación de asistencia. El detalle de deuda técnica y hallazgos aplazados está en la [Sección 11 de arc42](docs/arc42/11_riesgos_y_deuda_tecnica.md), en la [lista de no conformidades](docs/arc42/lista_errores.md) y en el [cierre arquitectónico](docs/cierre_arquitectonico.md).
 
-La estrategia de consistencia está documentada en la [Sección 8 de arc42](https://www.google.com/search?q=docs/arc42/08_conceptos_transversales.md): las entidades se guardan en PostgreSQL con consistencia fuerte y no se implementa caché; el diseño de caché queda definido para activarse si la medición de latencia lo exige.
+La estrategia de consistencia está documentada en la [Sección 8 de arc42](docs/arc42/08_conceptos_transversales.md): las entidades se guardan en PostgreSQL con consistencia fuerte y no se implementa caché; el diseño de caché queda definido para activarse si la medición de latencia lo exige.
 
 ---
 
@@ -123,12 +126,12 @@ La estrategia de consistencia está documentada en la [Sección 8 de arc42](http
 
 ### 7.1. Base de datos
 
-Requisitos previos: PostgreSQL accesible y una base vacía. Aplicar el esquema inicial y la sincronización del esquema:
+Requisitos previos: PostgreSQL accesible y una base vacía. Aplicar el esquema inicial y las migraciones incrementales:
 
 ```bash
 psql "$DATABASE_URL" -f backend/migrations/001_esquema_inicial.sql
 psql "$DATABASE_URL" -f backend/migrations/002_sincronizar_esquema_orm.sql
-
+psql "$DATABASE_URL" -f backend/migrations/003_publicacion_likes.sql
 ```
 
 ### 7.2. Backend (FastAPI)
@@ -139,21 +142,18 @@ Requisitos previos: Python 3.12 y las variables de entorno `DATABASE_URL` y `JWT
 cd backend
 python -m venv venv
 pip install -r requirements.txt
-
 ```
 
 Activar el entorno virtual en macOS o Linux:
 
 ```bash
 source venv/bin/activate
-
 ```
 
 Activar el entorno virtual en Windows:
 
 ```bash
 venv\Scripts\activate
-
 ```
 
 Definir las variables y arrancar en macOS o Linux:
@@ -162,17 +162,18 @@ Definir las variables y arrancar en macOS o Linux:
 export DATABASE_URL="postgresql://usuario:clave@localhost:5432/linkclub"
 export JWT_SECRET="valor-largo-y-aleatorio"
 uvicorn linkclub.main:app --app-dir src
-
 ```
 
-Verifica en [http://localhost:8000/health](http://localhost:8000/health): debe responder `{"status": "ok", "database": "online"}` (o `503` si la base de datos no responde).
+Verifica en `http://localhost:8000/health`: debe responder `{"status": "ok", "database": "online"}` (o `503` si la base de datos no responde).
 
 ### 7.3. Pruebas del backend
 
+Instala primero las dependencias de desarrollo y ejecuta la suite de pruebas:
+
 ```bash
 cd backend
+pip install -r requirements-dev.txt
 PYTHONPATH=src JWT_SECRET=test DATABASE_URL=sqlite:///./test.db pytest tests/ -v
-
 ```
 
 Las pruebas usan una base SQLite en memoria y una autenticación simulada; no requieren PostgreSQL.
@@ -185,12 +186,11 @@ Requisitos previos: Flutter SDK (Dart 3+). La aplicación declara un archivo `.e
 cd frontend/linkclub
 flutter pub get
 flutter run
-
 ```
 
 ### 7.5. Limitaciones conocidas
 
-Los ajustes pendientes (como la paridad de versión de PostgreSQL en `deploy/compose.lab.yaml`, el respaldo automatizado de base de datos y volumen, la ausencia de paginación en listados y las desviaciones arquitectónicas declaradas) están registrados en la [lista de no conformidades](https://www.google.com/search?q=docs/arc42/lista_errores.md) y en la [Sección 11 de arc42](https://www.google.com/search?q=docs/arc42/11_riesgos_y_deuda_tecnica.md).
+Los ajustes aplazados (como la paridad de versión de PostgreSQL en `deploy/compose.lab.yaml`, el respaldo automatizado externo de base de datos y volumen, la paginación en listados y los cambios incompatibles programados para `4.0.0`) están registrados en la [lista de no conformidades](docs/arc42/lista_errores.md) y en la [Sección 11 de arc42](docs/arc42/11_riesgos_y_deuda_tecnica.md).
 
 ---
 
@@ -206,14 +206,13 @@ Verificación desde cualquier equipo:
 
 ```bash
 curl -i [https://api-linkclub.iscoutb.dev/health](https://api-linkclub.iscoutb.dev/health)
-
 ```
 
 ### 8.1. Recrear el entorno desplegado
 
 El entorno consta de un contenedor de aplicación, un contenedor PostgreSQL y un volumen de imágenes.
 
-1. Crear un contenedor PostgreSQL (el despliegue vigente usa la versión 18) con una base `linkclub` y un volumen de datos propio. Aplicar `backend/migrations/001_esquema_inicial.sql` y `backend/migrations/002_sincronizar_esquema_orm.sql` (al iniciar, la API también crea tablas faltantes, aplica migraciones idempotentes en PostgreSQL y carga la semilla inicial de clubes).
+1. Crear un contenedor PostgreSQL (el despliegue vigente usa la versión 18) con una base `linkclub` y un volumen de datos propio. Aplicar `backend/migrations/001_esquema_inicial.sql`, `backend/migrations/002_sincronizar_esquema_orm.sql` y `backend/migrations/003_publicacion_likes.sql` (al iniciar, la API también crea tablas faltantes, aplica migraciones idempotentes en PostgreSQL y carga la semilla inicial de clubes).
 2. Crear el servicio de la API a partir de este repositorio, rama `master`, con construcción por `Dockerfile` y contexto `backend`. El contenedor escucha en el puerto 8000.
 3. Definir en el servicio las variables `DATABASE_URL`, `JWT_SECRET` y `CORS_ORIGINS` (y opcionalmente `JWT_EXPIRES_DAYS` y `UPLOAD_DIR`). Se configuran en la plataforma y nunca se versionan.
 4. Montar un volumen persistente (`linkclub_uploads`) en `/app/uploads` para conservar las imágenes subidas.
@@ -243,6 +242,6 @@ El sistema opera sobre el servidor del laboratorio de la universidad y repositor
 
 No existen cuotas de terceros que se agoten. El límite lo marcan los recursos asignados al servidor (memoria, CPU y disco) y su disponibilidad.
 
-* **Si se superan los recursos asignados:** solicitar al laboratorio mayor memoria, CPU o disco; el despliegue en contenedores permite ajustar los límites sin cambiar el código.
-* **Si se necesita otro entorno:** el backend y la base de datos son portables a cualquier host con Docker; basta reconstruir los contenedores y restaurar un volcado de la base. La migración desde Supabase está justificada en el [ADR 0007](https://www.google.com/search?q=docs/adr/0007-migracion-dokploy-postgresql.md).
-* **Costos no monetarios:** operación manual del despliegue y de los respaldos, y dependencia de un servidor único (ver la [Sección 11 de arc42](https://www.google.com/search?q=docs/arc42/11_riesgos_y_deuda_tecnica.md)).
+- **Si se superan los recursos asignados:** solicitar al laboratorio mayor memoria, CPU o disco; el despliegue en contenedores permite ajustar los límites sin cambiar el código.
+- **Si se necesita otro entorno:** el backend y la base de datos son portables a cualquier host con Docker; basta reconstruir los contenedores y restaurar un volcado de la base. La migración desde Supabase está justificada en el [ADR 0007](docs/adr/0007-migracion-dokploy-postgresql.md).
+- **Costos no monetarios:** operación manual del despliegue y de los respaldos, y dependencia de un servidor único (ver la [Sección 11 de arc42](docs/arc42/11_riesgos_y_deuda_tecnica.md)).

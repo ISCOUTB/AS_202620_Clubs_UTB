@@ -1,7 +1,7 @@
 # ADR 0008: No extraer Publicaciones: se mantiene un único backend desplegable
 
 ## Estado
-Propuesto
+Aceptado
 
 ## Fecha
 18/10/2026
@@ -9,7 +9,7 @@ Propuesto
 ## Contexto
 
 
-Publicaciones es el candidato natural a extraerse: es el contexto con escritura, el que más lectura recibiría y el punto donde a futuro se engancharía la entrega de notificaciones, diferida en el [ADR 0003](0003-%20integacion%20rest%20openapi.md). Antes de extraerlo hay que decidir si el beneficio compensa el costo: extraer convierte llamadas en memoria en llamadas de red y agrega modos de fallo nuevos (timeouts, duplicados por reintento, inconsistencia entre datos de dos servicios). Los modos de fallo y el diseño de idempotencia están en [`docs/arc42/tabla_fallos.md`](../arc42/tabla_fallos.md).
+Publicaciones es el candidato natural a extraerse: es el contexto con escritura, el que más lectura recibiría y el punto donde a futuro se engancharía la entrega de notificaciones, diferida en el [ADR 0003](0003-integracion-rest-openapi.md). Antes de extraerlo hay que decidir si el beneficio compensa el costo: extraer convierte llamadas en memoria en llamadas de red y agrega modos de fallo nuevos (timeouts, duplicados por reintento, inconsistencia entre datos de dos servicios). Los modos de fallo y el diseño de idempotencia están en [`docs/arc42/tabla_fallos.md`](../arc42/tabla_fallos.md).
 
 Restricciones que pesan en la decisión:
 - **C2:** el cronograma no contempla tecnologías nuevas (broker, cola, descubrimiento de servicios).
@@ -72,7 +72,7 @@ Se escribirá un ADR nuevo que reemplace a este si ocurre alguno de estos dispar
 - **Escenarios de calidad:** U1 (umbral de 800 ms usado como disparador), U2 (no agregar fallos de red internos), C1 y C2 de [Sección 10](../arc42/10_requisitos_de_calidad.md).
 - **Restricciones:** O1, C2 y F1 de [Sección 2](../arc42/02_restricciones.md).
 - **Modos de fallo e idempotencia:** [`docs/arc42/tabla_fallos.md`](../arc42/tabla_fallos.md).
-- **Decisiones relacionadas:** [ADR 0001](0001-hexagonal.md) (hace posible extraer luego), [ADR 0002](0002-ajuste-contextos-publicaciones.md) (define Publicaciones), [ADR 0003](0003-%20integacion%20rest%20openapi.md) (difiere notificaciones asíncronas), [ADR 0007](0007-migracion-supabase-a-dokploy.md) (base única en Dokploy; reemplaza al ADR 0004 en persistencia y despliegue).
+- **Decisiones relacionadas:** [ADR 0001](0001-hexagonal.md) (hace posible extraer luego), [ADR 0002](0002-ajuste-contextos-publicaciones.md) (define Publicaciones), [ADR 0003](0003-integracion-rest-openapi.md) (difiere notificaciones asíncronas), [ADR 0007](0007-migracion-supabase-a-dokploy.md) (base única en Dokploy; reemplaza al ADR 0004 en persistencia y despliegue).
 - **Elementos C4 afectados:** contenedor API Backend (no se divide).
 - **Código:** `backend/src/linkclub/main.py`, `adapters/inbound/api/publicacion_router.py`, `application/use_cases/crear_publicacion.py`, `domain/publicacion.py`.
 - **Esquema:** `backend/migrations/001_esquema_inicial.sql` (llaves foráneas entre contextos).

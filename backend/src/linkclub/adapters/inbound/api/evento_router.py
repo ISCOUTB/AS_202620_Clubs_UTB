@@ -6,7 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from linkclub.adapters.inbound.api.auth_dependency import (
     get_auth_port,
@@ -297,12 +299,34 @@ def alternar_asistencia_evento(
         )
         usuario_asiste = True
 
-    db.commit()
+    try:
+        db.commit()
+    except (IntegrityError, StaleDataError) as exc:
+        db.rollback()
+        evento_sigue_existiendo = (
+            db.query(EventoModel.id)
+            .filter(EventoModel.id == evento_uuid)
+            .first()
+        )
+        if not evento_sigue_existiendo:
+            raise HTTPException(
+                status_code=404, detail="Evento no encontrado."
+            ) from exc
+        registro_actual = (
+            db.query(AsistenciaModel)
+            .filter(
+                AsistenciaModel.evento_id == evento_uuid,
+                AsistenciaModel.usuario_matricula == usuario.matricula,
+                AsistenciaModel.estado == "confirmado",
+            )
+            .first()
+        )
+        usuario_asiste = registro_actual is not None
 
     total = (
         db.query(func.count(AsistenciaModel.id))
         .filter(
-            AsistenciaModel.evento_id == evento.id,
+            AsistenciaModel.evento_id == evento_uuid,
             AsistenciaModel.estado == "confirmado",
         )
         .scalar()

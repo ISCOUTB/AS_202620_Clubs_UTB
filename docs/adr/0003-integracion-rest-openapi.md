@@ -1,7 +1,7 @@
 # ADR 0003: Estrategia de integración: API REST síncrona con contrato OpenAPI
 
 ## Estado
-Aceptado
+Aceptado. El emisor del token pasó de Supabase Auth a JWT propio ([ADR 0007](0007-migracion-dokploy-postgresql.md)); el estilo REST síncrono con contrato OpenAPI sigue vigente.
 
 ## Fecha
 20/09/2026

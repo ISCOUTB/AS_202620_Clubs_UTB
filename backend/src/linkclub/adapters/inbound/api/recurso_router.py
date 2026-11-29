@@ -15,6 +15,18 @@ UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "webp", "gif"}
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024  # 5 MB
+FIRMAS_IMAGEN = (
+    b"\xff\xd8\xff",
+    b"\x89PNG\r\n\x1a\n",
+    b"GIF87a",
+    b"GIF89a",
+)
+
+
+def _es_imagen_valida(cabecera: bytes) -> bool:
+    if cabecera.startswith(FIRMAS_IMAGEN):
+        return True
+    return cabecera[:4] == b"RIFF" and cabecera[8:12] == b"WEBP"
 
 
 @router.post("/upload", status_code=status.HTTP_201_CREATED)
@@ -43,6 +55,14 @@ def subir_imagen(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="El archivo supera el límite máximo de 5 MB.",
+        )
+
+    cabecera = file.file.read(12)
+    file.file.seek(0)
+    if not _es_imagen_valida(cabecera):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El contenido del archivo no corresponde a una imagen válida.",
         )
 
     nuevo_nombre = f"{uuid.uuid4()}.{ext}"

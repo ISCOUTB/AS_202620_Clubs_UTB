@@ -7,7 +7,7 @@ La arquitectura de **LinkClub** prioriza la autonomía operativa, el aislamiento
 * **Cliente móvil nativo multiplataforma:** Flutter con Material 3, gestión centralizada de red mediante `Dio` y estado de sesión reactivo (`SessionController`) respaldado por `flutter_secure_storage`.
 * **Backend monolítico modular con arquitectura hexagonal ([ADR 0001](../adr/0001-hexagonal.md), [ADR 0008](../adr/0008-no-extraer-publicaciones.md)):** Un único servicio FastAPI organiza el núcleo (`domain/` y `application/`) independiente de los adaptadores HTTP (`adapters/inbound/api/`) y de persistencia/autenticación (`adapters/outbound/`).
 * **Infraestructura autónoma en contenedores ([ADR 0007](../adr/0007-migracion-dokploy-postgresql.md)):** PostgreSQL 18 y la API FastAPI operan en contenedores Docker administrados por Dokploy dentro de la red privada del servidor del laboratorio, eliminando dependencias externas (BaaS) y costos recurrentes.
-* **Contrato API-first ([ADR 0003](../adr/0003-%20integacion%20rest%20openapi.md)):** `docs/api/openapi.yaml` (`v3.1.0`) gobierna la evolución de todos los endpoints y se valida automáticamente en cada Pull Request.
+* **Contrato API-first ([ADR 0003](../adr/0003-integracion-rest-openapi.md)):** `docs/api/openapi.yaml` (`v3.1.0`) gobierna la evolución de todos los endpoints y se valida automáticamente en cada Pull Request.
 
 #### 4.2. Estrategia para alcanzar las metas de calidad
 

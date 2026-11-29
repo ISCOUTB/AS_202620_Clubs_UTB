@@ -3,6 +3,8 @@ import 'package:linkclub/core/theme/app_theme.dart';
 import 'package:linkclub/data/auth_repository.dart';
 import 'package:linkclub/data/club_repository.dart';
 
+typedef _SolicitudAdmin = Map<String, dynamic>;
+
 class DevAdminScreen extends StatefulWidget {
   const DevAdminScreen({super.key});
 
@@ -13,7 +15,7 @@ class DevAdminScreen extends StatefulWidget {
 class _DevAdminScreenState extends State<DevAdminScreen> {
   final AuthRepository _authRepo = AuthRepository();
   final ClubRepository _clubRepo = ClubRepository();
-  late Future<List<Map<String, dynamic>>> _solicitudesFuture;
+  late Future<List<_SolicitudAdmin>> _solicitudesFuture;
 
   @override
   void initState() {
@@ -57,7 +59,7 @@ class _DevAdminScreenState extends State<DevAdminScreen> {
   void _abrirDialogoNuevoClub() {
     final nombreCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    String categoria = 'Tecnología';
+    String categoria = 'Ciencia e Ingeniería';
 
     showDialog(
       context: context,
@@ -73,7 +75,7 @@ class _DevAdminScreenState extends State<DevAdminScreen> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: categoria,
+                initialValue: categoria,
                 decoration: const InputDecoration(labelText: 'Categoría'),
                 items:
                     const [
@@ -87,7 +89,7 @@ class _DevAdminScreenState extends State<DevAdminScreen> {
                         ]
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                         .toList(),
-                onChanged: (v) => categoria = v ?? 'Tecnología',
+                onChanged: (v) => categoria = v ?? 'Ciencia e Ingeniería',
               ),
               const SizedBox(height: 12),
               TextField(
@@ -117,13 +119,15 @@ class _DevAdminScreenState extends State<DevAdminScreen> {
                   'descripcion': descCtrl.text.trim(),
                   'categoria': categoria,
                 });
-                if (!ctx.mounted) return;
-                Navigator.pop(ctx);
+                if (ctx.mounted) {
+                  Navigator.pop(ctx);
+                }
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Club creado exitosamente')),
                 );
               } catch (e) {
-                if (!ctx.mounted) return;
+                if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(e.toString().replaceFirst('Exception: ', '')),
@@ -151,7 +155,7 @@ class _DevAdminScreenState extends State<DevAdminScreen> {
           ),
         ],
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
+      body: FutureBuilder<List<_SolicitudAdmin>>(
         future: _solicitudesFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {

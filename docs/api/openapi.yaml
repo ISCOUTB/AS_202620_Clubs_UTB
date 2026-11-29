@@ -11,10 +11,10 @@ info:
     ruta existe en el backend. El valor pendiente indica que forma parte del diseño
     objetivo y aún no está disponible en el código desplegado.
 
-    Convenciones: toda respuesta de error usa el cuerpo {"detail": "mensaje"}. Las
-    lecturas son públicas y toda escritura, salvo registro e inicio de sesión, exige
+    Convenciones: toda respuesta de error (4xx y 500) usa el cuerpo {"detail": "mensaje"}.
+    Las lecturas son públicas y toda escritura, salvo registro e inicio de sesión, exige
     un token Bearer. La identidad de un usuario en la API es su matrícula.
-  version: 3.1.0
+  version: 3.2.0
   contact:
     name: Equipo LinkClub
     url: https://github.com/ISCOUTB/AS_202620_Clubs_UTB
@@ -382,6 +382,13 @@ paths:
           $ref: "#/components/responses/NoAutenticado"
         "403":
           $ref: "#/components/responses/SinPermiso"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
+        "409":
+          description: La Idempotency-Key ya fue utilizada con un contenido diferente.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
         "422":
           $ref: "#/components/responses/DatosInvalidos"
 
@@ -405,6 +412,25 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Publicacion" }
+
+  /publicaciones/{publicacion_id}/like:
+    post:
+      operationId: alternarLikePublicacion
+      tags: [publicaciones]
+      summary: Da o retira el Me gusta del usuario autenticado en una publicación.
+      x-estado: implementado
+      parameters:
+        - $ref: "#/components/parameters/PublicacionId"
+      responses:
+        "200":
+          description: Estado del Me gusta actualizado.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LikeToggleResponse" }
+        "401":
+          $ref: "#/components/responses/NoAutenticado"
+        "404":
+          $ref: "#/components/responses/NoEncontrado"
 
   /eventos:
     get:
@@ -539,6 +565,11 @@ components:
       schema: { type: string }
     EventoId:
       name: evento_id
+      in: path
+      required: true
+      schema: { type: string }
+    PublicacionId:
+      name: publicacion_id
       in: path
       required: true
       schema: { type: string }
@@ -795,6 +826,16 @@ components:
           items: { type: string }
         imagen_url: { type: [string, "null"] }
         creado_en: { type: string, format: date-time }
+        total_likes: { type: integer, minimum: 0 }
+        usuario_dio_like: { type: boolean }
+      additionalProperties: false
+
+    LikeToggleResponse:
+      type: object
+      required: [usuario_dio_like, total_likes]
+      properties:
+        usuario_dio_like: { type: boolean }
+        total_likes: { type: integer, minimum: 0 }
       additionalProperties: false
 
     VisibilidadEvento:

@@ -23,7 +23,7 @@ jobs:
       - name: Instalar dependencias
         working-directory: backend
         run: |
-          pip install --only-binary :all: -r requirements.txt # NOSONAR
+          pip install --only-binary :all: -r requirements-dev.txt # NOSONAR
 
       - name: Correr pruebas
         working-directory: backend

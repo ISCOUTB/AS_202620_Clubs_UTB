@@ -1,7 +1,7 @@
 # ADR 0004: Usar Supabase como servicio gestionado de base de datos
 
 ## Estado
-aceptado
+Reemplazado por [ADR 0007](0007-migracion-dokploy-postgresql.md)
 
 ## Fecha
 27/09/2026

@@ -140,3 +140,42 @@ def test_idempotencia_reintento_identico_y_conflicto(headers_auth):
         headers=headers,
     )
     assert r3.status_code == 409
+
+def test_estudiante_no_puede_publicar(headers_estudiante, validar):
+    respuesta = client.post(
+        f"/clubes/{CLUB_1_ID}/publicaciones",
+        json={"titulo": "x", "contenido": "y"},
+        headers=headers_estudiante,
+    )
+    assert respuesta.status_code == 403
+    validar(respuesta.json(), "ErrorResponse")
+
+
+def test_admin_de_club_publica_solo_en_su_club(headers_admin_club):
+    propia = client.post(
+        f"/clubes/{CLUB_1_ID}/publicaciones",
+        json={"titulo": "x", "contenido": "y"},
+        headers=headers_admin_club,
+    )
+    ajena = client.post(
+        f"/clubes/{CLUB_2_ID}/publicaciones",
+        json={"titulo": "x", "contenido": "y"},
+        headers=headers_admin_club,
+    )
+    assert propia.status_code == 201
+    assert ajena.status_code == 403
+
+
+def test_alternar_like_de_publicacion(headers_auth, validar):
+    creada = client.post(
+        f"/clubes/{CLUB_1_ID}/publicaciones",
+        json={"titulo": "Aviso", "contenido": "Texto", "tipo": "aviso"},
+        headers=headers_auth,
+    )
+    publicacion_id = creada.json()["id"]
+    primera = client.post(f"/publicaciones/{publicacion_id}/like", headers=headers_auth)
+    assert primera.status_code == 200
+    validar(primera.json(), "LikeToggleResponse")
+    assert primera.json() == {"usuario_dio_like": True, "total_likes": 1}
+    segunda = client.post(f"/publicaciones/{publicacion_id}/like", headers=headers_auth)
+    assert segunda.json() == {"usuario_dio_like": False, "total_likes": 0}

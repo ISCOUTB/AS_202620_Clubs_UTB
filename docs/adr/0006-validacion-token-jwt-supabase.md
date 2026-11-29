@@ -1,7 +1,7 @@
 # ADR 0006: Validación de tokens de sesión con JWT asimétrico (JWKS) en el backend
 
 ## Estado
-Propuesto
+Reemplazado por [ADR 0007](0007-migracion-dokploy-postgresql.md)
 
 ## Fecha
 04/10/2026

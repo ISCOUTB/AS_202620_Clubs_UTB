@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from linkclub.adapters.inbound.api.auth_dependency import (
     get_auth_port,
@@ -276,7 +277,29 @@ def alternar_like_publicacion(
         )
         usuario_dio_like = True
 
-    db.commit()
+    try:
+        db.commit()
+    except (IntegrityError, StaleDataError) as exc:
+        db.rollback()
+        pub_sigue_existiendo = (
+            db.query(PublicacionModel.id)
+            .filter(PublicacionModel.id == pub_uuid)
+            .first()
+        )
+        if not pub_sigue_existiendo:
+            raise HTTPException(
+                status_code=404, detail="Publicación no encontrada."
+            ) from exc
+        like_actual = (
+            db.query(PublicacionLikeModel)
+            .filter(
+                PublicacionLikeModel.publicacion_id == pub_uuid,
+                PublicacionLikeModel.usuario_matricula == usuario.matricula,
+            )
+            .first()
+        )
+        usuario_dio_like = like_actual is not None
+
     return LikeToggleResponse(
         usuario_dio_like=usuario_dio_like,
         total_likes=_contar_likes(pub_uuid, db),

@@ -1,13 +1,14 @@
 from typing import Optional
 import uuid
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from linkclub.adapters.outbound.postgres.models.publicacion_model import PublicacionModel
 from linkclub.application.ports.outbound_publicacion_repository_port import (
     PublicacionRepositoryPort,
 )
-from linkclub.domain.publicacion import Publicacion, TipoPublicacion
+from linkclub.domain.publicacion import Publicacion, PublicacionDuplicada, TipoPublicacion
 
 
 class PublicacionRepositoryPostgres(PublicacionRepositoryPort):
@@ -60,8 +61,18 @@ class PublicacionRepositoryPostgres(PublicacionRepositoryPort):
             idempotency_key=publicacion.idempotency_key,
         )
 
-        self.db.add(nueva_pub_db)
-        self.db.commit()
+        try:
+            self.db.add(nueva_pub_db)
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            if publicacion.idempotency_key and self.obtener_por_idempotencia(
+                publicacion.autor_id, publicacion.idempotency_key
+            ):
+                raise PublicacionDuplicada(
+                    "La Idempotency-Key ya fue utilizada por una solicitud concurrente"
+                )
+            raise
         self.db.refresh(nueva_pub_db)
 
         return self._mapear_a_dominio(nueva_pub_db)

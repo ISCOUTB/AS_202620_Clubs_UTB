@@ -9,6 +9,25 @@ class CrearPublicacionUseCase(CrearPublicacionPort):
     def __init__(self, repository: PublicacionRepositoryPort):
         self.repository = repository
 
+    @staticmethod
+    def _es_mismo_contenido(
+        existente: Publicacion,
+        club_id: str,
+        titulo: str,
+        contenido: str,
+        tipo: TipoPublicacion,
+        opciones: dict | list | None,
+        imagen_url: str | None,
+    ) -> bool:
+        return (
+            str(existente.club_id) == str(club_id)
+            and existente.titulo == titulo
+            and existente.contenido == contenido
+            and existente.tipo == tipo
+            and existente.opciones == opciones
+            and existente.imagen_url == imagen_url
+        )
+
     def ejecutar(
         self,
         club_id: str,
@@ -31,15 +50,9 @@ class CrearPublicacionUseCase(CrearPublicacionPort):
         if idempotency_key:
             existente = self.repository.obtener_por_idempotencia(autor_id, idempotency_key)
             if existente:
-                mismo_contenido = (
-                    str(existente.club_id) == str(club_id)
-                    and existente.titulo == titulo
-                    and existente.contenido == contenido
-                    and existente.tipo == tipo_publicacion
-                    and existente.opciones == opciones
-                    and existente.imagen_url == imagen_url
-                )
-                if not mismo_contenido:
+                if not self._es_mismo_contenido(
+                    existente, club_id, titulo, contenido, tipo_publicacion, opciones, imagen_url
+                ):
                     raise PublicacionDuplicada(
                         "La Idempotency-Key ya fue utilizada con un contenido diferente"
                     )
@@ -56,4 +69,14 @@ class CrearPublicacionUseCase(CrearPublicacionPort):
             imagen_url=imagen_url,
         )
 
-        return self.repository.guardar(publicacion)
+        try:
+            return self.repository.guardar(publicacion)
+        except PublicacionDuplicada:
+            if not idempotency_key:
+                raise
+            existente = self.repository.obtener_por_idempotencia(autor_id, idempotency_key)
+            if existente and self._es_mismo_contenido(
+                existente, club_id, titulo, contenido, tipo_publicacion, opciones, imagen_url
+            ):
+                return existente
+            raise

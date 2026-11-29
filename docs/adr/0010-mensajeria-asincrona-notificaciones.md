@@ -1,4 +1,4 @@
-# ADR 0009: Mensajería asíncrona para notificar publicaciones creadas (al-menos-una-vez con consumidor idempotente)
+# ADR 0010: Mensajería asíncrona para notificar publicaciones creadas (al-menos-una-vez con consumidor idempotente)
 
 ## Estado
 Propuesto
@@ -8,7 +8,7 @@ Propuesto
 
 ## Contexto
 
-Cuando un líder crea una publicación, el sistema debería avisar a los miembros del club. Hoy esa notificación no existe. El [ADR 0003](0003-%20integacion%20rest%20openapi.md) la difirió y el [ADR 0008](0008-no-extraer-publicaciones.md) dejó la alternativa B (entrega de notificaciones como proceso asíncrono) como la extracción mejor justificada, a reabrir cuando hubiera un transporte elegido. Este ADR es el experimento que evalúa esa alternativa con propiedades verificables.
+Cuando un líder crea una publicación, el sistema debería avisar a los miembros del club. Hoy esa notificación no existe. El [ADR 0003](0003-integracion-rest-openapi.md) la difirió y el [ADR 0008](0008-no-extraer-publicaciones.md) dejó la alternativa B (entrega de notificaciones como proceso asíncrono) como la extracción mejor justificada, a reabrir cuando hubiera un transporte elegido. Este ADR es el experimento que evalúa esa alternativa con propiedades verificables.
 
 La operación elegida es **publicación creada, notificar a los miembros**. Tiene desacoplamiento temporal real: crear la publicación debe responder rápido y no debe fallar porque el envío de la notificación esté lento o caído. Esa entrega puede ocurrir segundos después sin que el líder lo note.
 
@@ -111,7 +111,7 @@ Cambiar a un broker real (alternativa C) si ocurre alguno: se aprueba enviar pus
 ## Trazabilidad
 - **Escenarios de calidad:** U1 y U2 de [Sección 10](../arc42/10_requisitos_de_calidad.md).
 - **Restricciones:** C2 y F1 de [Sección 2](../arc42/02_restricciones.md).
-- **Decisiones relacionadas:** [ADR 0003](0003-%20integacion%20rest%20openapi.md) (difirió notificaciones), [ADR 0008](0008-no-extraer-publicaciones.md) (alternativa B, condiciones de reapertura), [ADR 0001](0001-hexagonal.md) (puertos y adaptadores).
+- **Decisiones relacionadas:** [ADR 0003](0003-integracion-rest-openapi.md) (difirió notificaciones), [ADR 0008](0008-no-extraer-publicaciones.md) (alternativa B, condiciones de reapertura), [ADR 0001](0001-hexagonal.md) (puertos y adaptadores).
 - **Modos de fallo e idempotencia:** [`docs/arc42/tabla_fallos.md`](../arc42/tabla_fallos.md), [`docs/resilience/idempotencia.md`](../resilience/idempotencia.md).
 - **Código:** `backend/src/linkclub/application/messaging/mensaje.py`, `application/messaging/observabilidad.py`, `application/use_cases/notificar_publicacion.py`, `application/ports/outbound_mensajeria_port.py`, `adapters/outbound/messaging/in_memory_broker.py`, `adapters/outbound/messaging/outbox.py`, `adapters/outbound/persistence/in_memory_dedup.py`.
 - **Pruebas:** `backend/tests/test_mensajeria.py`.
